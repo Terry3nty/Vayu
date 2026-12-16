@@ -1,0 +1,83 @@
+name: Release Vayu Agent
+
+on:
+  push:
+    tags:
+      - "agent-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: linux-x86_64
+            extension: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: windows-x86_64
+            extension: ".exe"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build agent
+        run: cargo build --manifest-path agent/Cargo.toml --release --target ${{ matrix.target }}
+      - name: Package agent
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "agent/target/${{ matrix.target }}/release/vayu-agent${{ matrix.extension }}" \
+            "dist/vayu-agent-${{ matrix.asset }}${{ matrix.extension }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vayu-agent-${{ matrix.asset }}
+          path: dist/*
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - name: Build universal agent
+        run: |
+          cargo build --manifest-path agent/Cargo.toml --release --target aarch64-apple-darwin
+          cargo build --manifest-path agent/Cargo.toml --release --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create \
+            agent/target/aarch64-apple-darwin/release/vayu-agent \
+            agent/target/x86_64-apple-darwin/release/vayu-agent \
+            -output dist/vayu-agent-macos-universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vayu-agent-macos-universal
+          path: dist/vayu-agent-macos-universal
+
+  release:
+    needs: [build, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vayu-agent-*
+          path: release-assets
+          merge-multiple: true
+      - name: Generate checksums
+        run: cd release-assets && sha256sum vayu-agent-* > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Vayu Agent ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release-assets/vayu-agent-*
+            release-assets/SHA256SUMS

@@ -1,0 +1,311 @@
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<div class="page-frame" id="top">
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Vayu home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 42 36" fill="none">
+          <path d="M7 23.5h25.2a6.3 6.3 0 0 0 .4-12.6 9.3 9.3 0 0 0-17.5-2.1A7.4 7.4 0 0 0 7 23.5Z" />
+          <path d="M11 29h16M17 33h11" />
+        </svg>
+      </span>
+      <span class="brand-word">
+        <strong>vayu</strong>
+        <small>LOCAL PREVIEWS</small>
+      </span>
+    </a>
+
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="#why-vayu">Why Vayu</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+
+    <a class="header-cta" href="#how-it-works">
+      Meet your tunnel
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-5-5 5 5-5 5" /></svg>
+    </a>
+  </header>
+
+  <main id="main-content">
+    <section class="hero" aria-labelledby="hero-title">
+      <svg class="doodle-cloud cloud-left" viewBox="0 0 92 56" aria-hidden="true">
+        <path d="M17 41h52a13 13 0 0 0 1-26 20 20 0 0 0-37-4 15 15 0 0 0-16 30Z" />
+        <path class="cloud-detail" d="M27 34h35m-25 6h20" />
+      </svg>
+      <svg class="doodle-cloud cloud-right" viewBox="0 0 92 56" aria-hidden="true">
+        <path d="M17 41h52a13 13 0 0 0 1-26 20 20 0 0 0-37-4 15 15 0 0 0-16 30Z" />
+        <path class="cloud-detail" d="M27 34h35m-25 6h20" />
+      </svg>
+      <svg class="paper-plane" viewBox="0 0 144 116" fill="none" aria-hidden="true">
+        <path class="plane-trail" d="M7 94c13 7 24 6 29-3 6-10-10-15-16-5-5 9 4 17 17 17" />
+        <path d="m45 74 84-54-42 78-14-27-28 3Z" />
+        <path d="m73 74 56-54-64 44m8 10-9 20 23-26" />
+      </svg>
+      <span class="hero-note note-left">NO DEPLOY<br />REQUIRED</span>
+      <span class="hero-note note-right">A LITTLE LINK<br />WITH A TIMER</span>
+
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Your local work, one link away</p>
+        <h1 id="hero-title">
+          Give localhost<br />
+          <span class="headline-accent">a little more air.</span>
+        </h1>
+        <p class="hero-description">
+          Turn a local development server into a link you can share.
+          No deploy, no domain, no tunnel left open all day.
+        </p>
+        <form
+          class="preview-form"
+          (submit)="preparePreview($event, localAppUrl.value)"
+          novalidate
+        >
+          <label class="field-label" for="local-app-url">PASTE YOUR LOCAL APP LINK</label>
+          <div class="preview-form-row">
+            <div class="input-shell">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M8 12 6.5 13.5a3 3 0 0 1-4.2-4.2l3-3a3 3 0 0 1 4.2 0M12 8l1.5-1.5a3 3 0 0 1 4.2 4.2l-3 3a3 3 0 0 1-4.2 0M7 10h6" />
+              </svg>
+              <input
+                #localAppUrl
+                id="local-app-url"
+                name="local-app-url"
+                type="url"
+                inputmode="url"
+                autocomplete="url"
+                placeholder="http://localhost:4200"
+                [attr.aria-describedby]="urlError() ? 'local-url-hint local-url-error' : 'local-url-hint'"
+                [attr.aria-invalid]="urlError() ? 'true' : null"
+                required
+                (input)="resetPreviewState()"
+              />
+            </div>
+            <button class="button button-primary" type="submit">
+              Create preview
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-5-5 5 5-5 5" /></svg>
+            </button>
+          </div>
+          <p class="field-hint" id="local-url-hint">Use a local address, like http://localhost:4200</p>
+        </form>
+
+        @if (urlError(); as error) {
+          <p class="form-feedback is-error" id="local-url-error" role="alert">{{ error }}</p>
+        }
+
+        @if (sessionId()) {
+          <section class="session-panel" aria-label="Preview session" aria-live="polite">
+            <div class="session-panel-heading">
+              <div class="connection-status">
+                <span
+                  class="status-dot"
+                  [class.is-connected]="sessionState() === 'connected'"
+                  [class.is-error]="sessionState() === 'error' || sessionState() === 'expired'"
+                ></span>
+                <strong>{{ sessionStatusLabel }}</strong>
+              </div>
+              @if (formattedCountdown) {
+                <span class="timer-chip">ENDS IN {{ formattedCountdown }}</span>
+              }
+            </div>
+            <p class="session-instructions">{{ sessionInstructions }}</p>
+
+            <div class="session-field">
+              <label for="preview-url">PUBLIC PREVIEW LINK</label>
+              <div class="session-field-row">
+                <input id="preview-url" [value]="previewUrl()" readonly />
+                <button
+                  class="copy-button"
+                  type="button"
+                  [disabled]="sessionState() !== 'connected'"
+                  (click)="copyText('link')"
+                >
+                  Copy link
+                </button>
+              </div>
+              @if (sessionState() !== 'connected') {
+                <small>The link becomes active when the local agent connects.</small>
+              }
+            </div>
+
+            <div class="session-field command-field">
+              <label for="agent-command">{{ agentCommandShell }}</label>
+              <div class="session-field-row">
+                <textarea id="agent-command" [value]="agentCommand()" rows="2" readonly></textarea>
+                <button class="copy-button" type="button" (click)="copyText('command')">
+                  Copy command
+                </button>
+              </div>
+            </div>
+
+            @if (copyMessage()) {
+              <p class="copy-message" aria-live="polite">{{ copyMessage() }}</p>
+            }
+            @if (sessionState() === 'error' || sessionState() === 'disconnected') {
+              <button class="retry-button" type="button" (click)="retrySessionCheck()">
+                Check connection again
+              </button>
+            }
+          </section>
+        }
+
+        <a class="text-link hero-secondary-link" href="#why-vayu">Why five minutes?</a>
+        <p class="hero-footnote">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.2 5.2L18 9l-5.8 1.8L10 16l-2.2-5.2L2 9l5.8-1.8L10 2Z" /></svg>
+          Made for quick demos, feedback, and “take a look at this.”
+        </p>
+      </div>
+    </section>
+
+    <section class="preview-band" aria-label="Example Vayu preview address">
+      <div class="preview-intro">
+        <p class="section-kicker">A PREVIEW, NOT A DEPLOYMENT</p>
+        <h2>Share the work.<br /><span>Keep the setup.</span></h2>
+        <p>Your app keeps running on your machine. Vayu gives it a temporary way out.</p>
+      </div>
+
+      <div class="preview-card">
+        <div class="preview-card-top">
+          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="preview-card-label">YOUR PREVIEW LINK MIGHT LOOK LIKE</span>
+          <span class="link-glyph" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><path d="M8 12 6.5 13.5a3 3 0 0 1-4.2-4.2l3-3a3 3 0 0 1 4.2 0M12 8l1.5-1.5a3 3 0 0 1 4.2 4.2l-3 3a3 3 0 0 1-4.2 0M7 10h6" /></svg>
+          </span>
+        </div>
+        <div class="preview-url">
+          <span>relay.vayu-relay.workers.dev</span><b>/t/</b><em>your-session</em><b>/</b>
+        </div>
+        <div class="preview-card-bottom">
+          <span class="route-chip"><i></i> LOCAL APP :5173</span>
+          <svg class="route-arrow" viewBox="0 0 28 16" aria-hidden="true"><path d="M1 8h24m-6-6 6 6-6 6" /></svg>
+          <span class="expiry-chip"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" /><path d="M9 5v4l2.5 1.5" /></svg> UP TO 05:00</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="why-section content-section" id="why-vayu" aria-labelledby="why-title">
+      <div class="section-heading">
+        <p class="section-kicker">SMALL ON PURPOSE</p>
+        <h2 id="why-title">A quick peek should<br /><span>stay quick.</span></h2>
+        <p>Vayu is built for the in-between moments: sharing a prototype, checking a fix, or getting a second pair of eyes.</p>
+      </div>
+
+      <div class="benefit-grid">
+        <article class="benefit-card">
+          <span class="benefit-icon icon-clock" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="15" /><path d="M22 13v10l7 4M17 4h10" /></svg>
+          </span>
+          <p class="card-index">01 / SHORT-LIVED</p>
+          <h3>Five minutes, then gone.</h3>
+          <p>Every session has a hard five-minute lifetime. A preview link doesn’t quietly become a permanent doorway.</p>
+        </article>
+        <article class="benefit-card">
+          <span class="benefit-icon icon-arrow" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><path d="M8 30c8 0 11-2 15-8 3-5 6-8 13-8m-8-7 8 7-8 7" /><path d="M8 36h12" /></svg>
+          </span>
+          <p class="card-index">02 / OUTBOUND</p>
+          <h3>No inbound port fuss.</h3>
+          <p>The local agent connects out to the relay, so there’s no need to open a port on your router or machine.</p>
+        </article>
+        <article class="benefit-card">
+          <span class="benefit-icon icon-spark" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><path d="m22 5 4.5 12.5L39 22l-12.5 4.5L22 39l-4.5-12.5L5 22l12.5-4.5L22 5Z" /><path d="m34 5 1.5 4.5L40 11l-4.5 1.5L34 17l-1.5-4.5L28 11l4.5-1.5L34 5Z" /></svg>
+          </span>
+          <p class="card-index">03 / LIGHTWEIGHT</p>
+          <h3>Just enough tunnel.</h3>
+          <p>No custom domain or always-on box to maintain. Share the thing you’re working on, then get back to it.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="how-section content-section" id="how-it-works" aria-labelledby="how-title">
+      <div class="how-heading">
+        <div>
+          <p class="section-kicker">THREE LITTLE STEPS</p>
+          <h2 id="how-title">From “it works here”<br />to <span>“there you go.”</span></h2>
+        </div>
+        <p>No deployment pipeline to wait on. Your app stays local; the preview travels through the Vayu relay.</p>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-number">01</span>
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 42 42"><rect x="5" y="7" width="32" height="27" rx="4" /><path d="m11 17 4 4-4 4m9 0h8M5 13h32" /></svg>
+          </span>
+          <h3>Run your app</h3>
+          <p>Start your local dev server on the port you already use.</p>
+        </article>
+        <span class="step-connector" aria-hidden="true"><svg viewBox="0 0 36 14"><path d="M1 7h32m-6-5 6 5-6 5" /></svg></span>
+        <article class="step-card">
+          <span class="step-number">02</span>
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 42 42"><path d="M8 29h24a6 6 0 0 0 .5-12 9 9 0 0 0-17-2A7 7 0 0 0 8 29Z" /><path d="M21 25V9m-5 5 5-5 5 5" /></svg>
+          </span>
+          <h3>Connect with Vayu</h3>
+          <p>The local agent opens a secure outbound connection to the relay.</p>
+        </article>
+        <span class="step-connector" aria-hidden="true"><svg viewBox="0 0 36 14"><path d="M1 7h32m-6-5 6 5-6 5" /></svg></span>
+        <article class="step-card">
+          <span class="step-number">03</span>
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 42 42"><path d="M15 25 12 28a6 6 0 0 1-8-8l7-7a6 6 0 0 1 8 0m8 4 3-3a6 6 0 0 1 8 8l-7 7a6 6 0 0 1-8 0m-9-8h14" /></svg>
+          </span>
+          <h3>Send the link</h3>
+          <p>Share a temporary URL. When the five minutes are up, the session expires.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="faq-section content-section" id="faq" aria-labelledby="faq-title">
+      <div class="faq-heading">
+        <p class="section-kicker">GOOD TO KNOW</p>
+        <h2 id="faq-title">A few quick answers.</h2>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>Is Vayu for production hosting?</summary>
+          <p>No. Vayu is for temporary development previews—not production traffic or persistent ingress.</p>
+        </details>
+        <details>
+          <summary>Do I need to open a port on my machine?</summary>
+          <p>No inbound port is required. The local agent initiates an outbound connection to the relay.</p>
+        </details>
+        <details>
+          <summary>How long does a preview stay available?</summary>
+          <p>A session expires five minutes after the local agent connects. The short window is part of the design.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="closing-banner" aria-labelledby="closing-title">
+      <svg class="closing-cloud" viewBox="0 0 92 56" aria-hidden="true">
+        <path d="M17 41h52a13 13 0 0 0 1-26 20 20 0 0 0-37-4 15 15 0 0 0-16 30Z" />
+      </svg>
+      <div>
+        <p class="section-kicker">FOR THE WORK IN PROGRESS</p>
+        <h2 id="closing-title">Show it while it’s still yours.</h2>
+        <p>Good feedback doesn’t have to wait for a deploy.</p>
+      </div>
+      <a class="button button-light" href="#how-it-works">
+        Explore the flow
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-5-5 5 5-5 5" /></svg>
+      </a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="#top" aria-label="Vayu, back to top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 42 36" fill="none">
+          <path d="M7 23.5h25.2a6.3 6.3 0 0 0 .4-12.6 9.3 9.3 0 0 0-17.5-2.1A7.4 7.4 0 0 0 7 23.5Z" />
+          <path d="M11 29h16M17 33h11" />
+        </svg>
+      </span>
+      <span class="brand-word"><strong>vayu</strong><small>LOCAL PREVIEWS</small></span>
+    </a>
+    <p>Temporary by nature. Useful by design.</p>
+    <span class="copyright">© {{ currentYear }} Vayu</span>
+  </footer>
+
+  <router-outlet />
+</div>

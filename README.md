@@ -76,6 +76,14 @@ Durable Object:
   ID selects the Durable Object that owns that tunnel.
 - `/t/<sessionId>...` routes public preview requests to the matching
   `TunnelSession`.
+- Preview responses rewrite root-relative HTML, JavaScript module, CSS, and
+  redirect URLs through `/t/<sessionId>/`, so app assets stay on their session
+  instead of falling back to the relay root.
+- WebSocket-based development-server features such as hot reload are not
+  tunneled; reload the preview page to pick up local changes.
+- `GET /status?session=<sessionId>` reports whether the local agent is connected
+  and, when active, the session expiry time. It is read-only and used by the
+  frontend to gate link sharing and display the countdown.
 - `TunnelSession` uses SQLite-backed Durable Object storage, with the `v2`
   SQLite Durable Object migration configured in `wrangler.jsonc`.
 - When an agent connects, the session stores its expiry time and schedules a
@@ -87,11 +95,14 @@ Durable Object:
   and a request that does not receive an agent response within the relay's
   timeout gets `504`.
 
-### Local Forwarder (`~/Vayu/agent` — Backend Scope)
+### Local Forwarder (`~/Vayu/agent`)
 
-The local agent initiates an outbound `wss://` connection, so it can work
-behind typical NATs and firewalls without requiring an inbound port on the
-developer's machine. It receives `http_request` frames, makes corresponding
+The frontend provides a platform-specific command that downloads a prebuilt
+agent from the latest GitHub Release, so preview users do not need Rust or
+Cargo installed. Supported release binaries are Windows x64, macOS universal,
+and Linux x64. The local agent initiates an outbound `wss://` connection, so it
+can work behind typical NATs and firewalls without requiring an inbound port on
+the developer's machine. It receives `http_request` frames, makes corresponding
 requests to `http://127.0.0.1:<port>`, and sends `http_response` frames back
 over the same WebSocket.
 
@@ -103,23 +114,31 @@ response rather than crashing or dropping the tunnel.
 
 The Angular single-page app provides the session and preview ergonomics:
 
-- Generate a session ID or let the user enter one.
-- Let the user select the local development port, with common choices such as
-  `3000`, `5173`, and `4200`.
-- Show a copyable preview URL in the form
-  `https://relay.vayu-relay.workers.dev/t/<sessionId>/`.
-- Display the five-minute countdown so the temporary nature of the link is
-  clear.
+- Accept a local URL such as `http://localhost:5173` and extract its port.
+- Generate a random session ID and show the matching command for the local
+  agent.
+- Poll the relay until the agent connects, then enable copying the public
+  preview URL.
+- Read the expiry time from the relay and display the five-minute countdown.
 
 The frontend helps users configure and share a session; the relay and local
 agent carry the actual preview traffic.
 
 ## Backend Specification (`~/Vayu/agent` in Rust)
 
-The backend developer owns the entire Rust backend solo unless they explicitly
-ask for help with a blocker or request a review. This README describes the
-agent's contract and dependencies; **it does not provide Rust implementation
-code**.
+The local agent implementation lives in `agent/src/main.rs`. It connects to
+the relay over WebSocket and forwards requests only to `127.0.0.1` on the
+selected port. It disables proxy use and redirect following, limits request
+and response bodies to 8 MB, and allows at most 64 concurrent forwarded
+requests.
+
+### Building and releasing the agent
+
+The GitHub Actions workflow builds the Windows x64, macOS universal, and Linux
+x64 binaries and attaches them to a release when a tag matching
+`agent-v*` is pushed. For example, `agent-v0.1.0` creates release assets used
+by the frontend's download command. Local development still requires Rust and
+Cargo.
 
 ### Cargo dependencies
 
@@ -167,6 +186,23 @@ The `agent/Cargo.toml` manifest uses:
 5. **Return a protocol response.** Base64-encode response bytes, serialize an
    `http_response` JSON frame with the original `requestId`, and send it
    through the `mpsc` channel to the WebSocket writer.
+
+### Running the local preview flow
+
+1. Start the relay emulator from `relay/`:
+
+   ```sh
+   pnpm exec wrangler dev --port 8787
+   ```
+
+2. Start your local app, for example on port `5173`.
+3. Run the frontend with `pnpm start` from `web/vayu/`. Paste the app's local
+   URL and create a preview.
+4. Copy the generated agent command and run it from the repository root. The
+   development frontend points the agent at the local relay; production builds
+   use `wss://relay.vayu-relay.workers.dev`.
+5. Once the agent connects, the page enables the preview-link copy button and
+   starts the countdown.
 
 ## Wire Protocol Contract
 
@@ -309,10 +345,8 @@ as a WebSocket close.
 
 ## Collaboration & Asking for Help
 
-`~/Vayu/agent` is owned solo by the backend developer. Do not implement or
-modify the Rust backend on their behalf unless they explicitly ask for help
-with a blocker or request a review. This README provides the protocol,
-dependency, and behavior contract without supplying Rust implementation code.
+`~/Vayu/agent` is owned solo by the backend developer; make Rust changes only
+when explicitly requested or when reviewing a specific blocker.
 
 `~/Vayu/web` is the Angular frontend workspace, intended to make session
 creation, port selection, preview URL copying, and the five-minute countdown
