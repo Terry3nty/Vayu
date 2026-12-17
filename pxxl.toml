@@ -1,0 +1,12 @@
+version = 1
+
+[build]
+baseDirectory = "web/vayu"
+packageManager = "pnpm"
+installCommand = "pnpm install --frozen-lockfile"
+buildCommand = "pnpm build"
+outputDirectory = "dist/vayu/browser"
+nodeVersion = "24"
+
+[routing]
+spa = true
