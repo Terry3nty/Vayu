@@ -38,18 +38,26 @@ function rewriteHtmlForSession(html: string, sessionPrefix: string): string {
     ? html.replace(/<base\b[^>]*>/i, baseTag)
     : html.replace(/<head\b[^>]*>/i, (head) => `${head}${baseTag}`);
 
-  return withBase.replace(
+  const withSessionPaths = withBase.replace(
     /(\b(?:src|href|action|poster|formaction|cite|data)\s*=\s*)(["'])(\/(?!\/)[^"']*)\2/gi,
     (match, attribute, quote, path: string) =>
       path === sessionPrefix || path.startsWith(`${sessionPrefix}/`)
         ? match
         : `${attribute}${quote}${sessionPrefix}${path}${quote}`
   );
+
+  return withSessionPaths.replace(
+    /(<script\b[^>]*>)([\s\S]*?)(<\/script\s*>)/gi,
+    (match, openingTag: string, source: string, closingTag: string) =>
+      /\btype\s*=\s*(["'])module\1/i.test(openingTag)
+        ? `${openingTag}${rewriteModuleUrls(source, sessionPrefix)}${closingTag}`
+        : match
+  );
 }
 
 function rewriteModuleUrls(source: string, sessionPrefix: string): string {
   return source.replace(
-    /(\b(?:from\s*|import\s*(?:\(\s*)?)(["']))\/(?!\/)/g,
+    /(\b(?:from\s*|import\s*(?:\(\s*(?:\/\*[\s\S]*?\*\/\s*)?)?)(["']))\/(?!\/)/g,
     (_match, prefix: string) => `${prefix}${sessionPrefix}/`
   );
 }
@@ -190,12 +198,10 @@ export class TunnelSession extends DurableObject<Env> {
       return new Response("No active local agent connected for this session", { status: 502 });
     }
 
-    const sessionId = url.searchParams.get("sessionId") ?? "";
+    const routeMatch = url.pathname.match(/^\/t\/([^/]+)(\/.*)?$/);
+    const sessionId = routeMatch?.[1] ?? "";
     const prefix = sessionId ? `/t/${sessionId}` : "";
-    let forwardedPath = url.pathname;
-    if (prefix && forwardedPath.startsWith(prefix)) {
-      forwardedPath = forwardedPath.slice(prefix.length) || "/";
-    }
+    const forwardedPath = routeMatch ? routeMatch[2] || "/" : url.pathname;
     const targetPath = `${forwardedPath}${url.search}`;
 
     const headers: Record<string, string> = {};
@@ -383,7 +389,6 @@ export default {
 
       const forwardUrl = new URL(request.url);
       forwardUrl.pathname = `/t/${sessionId}${restPath}`;
-      forwardUrl.searchParams.set("sessionId", sessionId);
 
       const forwardedRequest = new Request(forwardUrl.toString(), request);
       return stub.fetch(forwardedRequest);
