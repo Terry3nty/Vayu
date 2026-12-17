@@ -137,6 +137,18 @@
               </div>
             </div>
 
+            @if (wslCommand()) {
+              <div class="session-field command-field">
+                <label for="wsl-agent-command">RUN THIS IN WSL OR BASH</label>
+                <div class="session-field-row">
+                  <textarea id="wsl-agent-command" [value]="wslCommand()" rows="2" readonly></textarea>
+                  <button class="copy-button" type="button" (click)="copyText('wsl')">
+                    Copy WSL command
+                  </button>
+                </div>
+              </div>
+            }
+
             @if (copyMessage()) {
               <p class="copy-message" aria-live="polite">{{ copyMessage() }}</p>
             }

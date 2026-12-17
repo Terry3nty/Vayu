@@ -39,6 +39,13 @@ function createAgentCommand(port: number, sessionId: string, relayUrl: string): 
   return `mkdir -p "$HOME/.local/bin" && curl -fL '${downloadUrl}' -o ${agentPath} && chmod +x ${agentPath} && ${agentPath} ${args}`;
 }
 
+function createWslAgentCommand(port: number, sessionId: string, relayUrl: string): string {
+  const downloadUrl =
+    'https://github.com/Terry3nty/Vayu/releases/latest/download/vayu-agent-linux-x86_64';
+  const args = `--port ${port} --session ${sessionId} --relay ${relayUrl}`;
+  return `mkdir -p "$HOME/.local/bin" && curl -fL '${downloadUrl}' -o "$HOME/.local/bin/vayu-agent" && chmod +x "$HOME/.local/bin/vayu-agent" && "$HOME/.local/bin/vayu-agent" ${args}`;
+}
+
 @Component({
   imports: [RouterOutlet],
   selector: 'app-root',
@@ -51,6 +58,7 @@ export class App implements OnDestroy {
   protected readonly sessionId = signal('');
   protected readonly previewUrl = signal('');
   protected readonly agentCommand = signal('');
+  protected readonly wslCommand = signal('');
   protected readonly sessionState = signal<SessionState>('idle');
   protected readonly secondsRemaining = signal<number | null>(null);
   protected readonly sessionError = signal('');
@@ -169,6 +177,11 @@ export class App implements OnDestroy {
     this.agentCommand.set(
       createAgentCommand(port, sessionId, websocketRelayUrl.origin)
     );
+    this.wslCommand.set(
+      navigator.userAgent.toLowerCase().includes('windows')
+        ? createWslAgentCommand(port, sessionId, websocketRelayUrl.origin)
+        : ''
+    );
     this.sessionState.set('waiting');
     this.sessionError.set('');
     this.copyMessage.set('');
@@ -177,15 +190,26 @@ export class App implements OnDestroy {
     void this.checkSessionStatus(sessionId);
   }
 
-  protected async copyText(kind: 'link' | 'command'): Promise<void> {
-    const text = kind === 'link' ? this.previewUrl() : this.agentCommand();
+  protected async copyText(kind: 'link' | 'command' | 'wsl'): Promise<void> {
+    const text =
+      kind === 'link'
+        ? this.previewUrl()
+        : kind === 'wsl'
+          ? this.wslCommand()
+          : this.agentCommand();
     if (!text) {
       return;
     }
 
     try {
       await navigator.clipboard.writeText(text);
-      this.copyMessage.set(kind === 'link' ? 'Preview link copied.' : 'Agent command copied.');
+      this.copyMessage.set(
+        kind === 'link'
+          ? 'Preview link copied.'
+          : kind === 'wsl'
+            ? 'WSL agent command copied.'
+            : 'Agent command copied.'
+      );
     } catch {
       this.copyMessage.set('Clipboard unavailable. Select the text and copy it manually.');
     }
@@ -313,6 +337,7 @@ export class App implements OnDestroy {
     this.sessionId.set('');
     this.previewUrl.set('');
     this.agentCommand.set('');
+    this.wslCommand.set('');
     this.sessionState.set('idle');
     this.secondsRemaining.set(null);
     this.sessionError.set('');
